@@ -1,18 +1,4 @@
-# =============================================================================
-# Reviewer-oriented annotation
-# This copy preserves the reported numerical method and experiment protocol.
-# Added comments improve readability and map the script to the paper.
-# =============================================================================
-"""
-ProtoAC: Prototype-Anchored Contrastive Learning for Noisy Multi-View Classification
-
-Training pipeline:
-  Phase 1 (warmup): CE with noisy labels → build initial features
-  Phase 2 (main):
-    1. Init prototypes from class centroids
-    2. Each epoch: noise scoring → label correction → SCL + PCL + CE
-    3. Momentum-update prototypes from clean samples
-"""
+"""GALA: Global Anchor-Based Label Auditing for Multi-View Classification with Noisy Labels (AAAI 2027)."""
 import os
 import random
 import math
@@ -42,8 +28,19 @@ def set_seed(seed=2000):
     torch.backends.cudnn.deterministic = True
 
 
-# Load one multi-view dataset and its selected noisy-label configuration.
 def import_and_load_data(data_path, noise_type, noise_ratio):
+    compact_noisy = os.path.join(data_path, f"Y_noisy_{noise_type}-{noise_ratio:.2f}.pkl")
+    if os.path.exists(compact_noisy):
+        with open(os.path.join(data_path, "X.pkl"), 'rb') as f:
+            X = pickle.load(f)
+        if isinstance(X, dict):
+            X = [X[k] for k in sorted(X.keys())]
+        with open(os.path.join(data_path, "Y_true.pkl"), 'rb') as f:
+            Y_true = pickle.load(f)
+        with open(compact_noisy, 'rb') as f:
+            Y_noisy = pickle.load(f)
+        return X, Y_true, Y_noisy
+
     path = data_path + '/' + noise_type + "-{:.2f}".format(noise_ratio)
     with open(path + "/X.pkl", 'rb') as f:
         X = pickle.load(f)
@@ -129,9 +126,6 @@ def train_pgnr(mul_X_train, mul_X_val, yt_noisy, yt_clean, yv_clean,
     best_epoch = -1
     patience_counter = 0
     proto_ready = False
-    # With --select_after_warmup the reported checkpoint always comes from
-    # the robust phase; otherwise the warmup early-learning peak can mask it
-    # on small datasets (see diag_bbc.py).
     select_from = args.warm_epoch if getattr(args, 'select_after_warmup', False) else 0
 
     for epoch in range(args.epochs):
@@ -272,14 +266,14 @@ def run_experiment(dataset, noise_ratio, seeds, args):
         args.num_class = num_classes
         args.noise_ratio = noise_ratio
 
-        print(f"\n--- Seed={seed}, ProtoAC ---")
+        print(f"\n--- Seed={seed}, GALA ---")
         set_seed(seed)
         best_acc = train_pgnr(
             mul_X_train, mul_X_val, yt_noisy, yt_clean, yv_clean,
             n_input, num_classes, device, args
         )
         accs.append(best_acc)
-        print(f"  ProtoAC: best={best_acc:.2f}%")
+        print(f"  GALA: acc={best_acc:.2f}%")
 
     return accs
 
@@ -291,10 +285,11 @@ LR_MAP = {
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="ProtoAC: Prototype-Anchored Contrastive Learning")
+    parser = argparse.ArgumentParser(description="GALA: Global Anchor-Based Label Auditing")
 
-    parser.add_argument('--dataset', type=str, default='Leaves')
-    parser.add_argument('--data_root', type=str, default='../NLC-main/dataset/dataset_NLC_AAAI2024')
+    parser.add_argument('--dataset', type=str, default='Leaves',
+                        help='Leaves | LandUse_21 | Scene | BBC | Mfeat | Digit4k')
+    parser.add_argument('--data_root', type=str, default='./data')
     parser.add_argument('--noise_type', type=str, default='IDN')
     parser.add_argument('--noise_ratios', type=str, default='0.0,0.10,0.20,0.30,0.40,0.50')
 
@@ -319,6 +314,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     args.lr = LR_MAP.get(args.dataset, 0.001)
+    if args.dataset in ('BBC', 'Mfeat'):
+        args.select_after_warmup = True
 
     seeds = [int(s) for s in args.seeds.split(',')]
     noise_ratios = [float(r) for r in args.noise_ratios.split(',')]
@@ -328,10 +325,10 @@ if __name__ == "__main__":
         noise_ratios = [0.0, 0.3, 0.5]
 
     print(f"{'='*60}")
-    print(f" ProtoAC")
+    print(f" GALA")
     print(f" Dataset: {args.dataset} | Noise: {args.noise_type}")
     print(f" Adam lr={args.lr}, n_z={args.n_z}, {args.epochs}ep")
-    print(f" Seeds: {len(seeds)} | Report: best-epoch (patience={args.patience})")
+    print(f" Seeds: {len(seeds)}")
     print(f"{'='*60}")
 
     results = []
@@ -342,13 +339,13 @@ if __name__ == "__main__":
 
         accs = run_experiment(args.dataset, ratio, seeds, args)
         p_mean, p_std = np.mean(accs), np.std(accs)
-        print(f"\n  ProtoAC: {p_mean:.2f} +/- {p_std:.2f}")
+        print(f"\n  GALA: {p_mean:.2f} +/- {p_std:.2f}")
         results.append((ratio, p_mean, p_std))
 
     print(f"\n{'='*60}")
     print(f" FINAL RESULTS: {args.dataset} ({args.noise_type})")
     print(f"{'='*60}")
-    print(f"{'Noise':>6} | {'ProtoAC':>14}")
+    print(f"{'Noise':>6} | {'GALA':>14}")
     print(f"{'-'*6}-+-{'-'*14}")
     for ratio, p_m, p_s in results:
         print(f"{ratio:6.2f} | {p_m:5.2f}+/-{p_s:4.2f}")

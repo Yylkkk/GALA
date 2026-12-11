@@ -1,17 +1,4 @@
-# =============================================================================
-# Reviewer-oriented annotation
-# This copy preserves the reported numerical method and experiment protocol.
-# Added comments improve readability and map the script to the paper.
-# =============================================================================
-"""
-Prototype-Guided Noise-Robust Multi-View Contrastive Learning (PGNR-MCL)
-
-Architecture:
-- V independent encoders (per-view)
-- Weighted fusion to shared representation z
-- One shared classifier
-- Per-view momentum prototypes for noise detection + contrastive learning
-"""
+"""View encoders, shared classifier, and global class anchors for GALA."""
 import math
 import torch
 import torch.nn as nn

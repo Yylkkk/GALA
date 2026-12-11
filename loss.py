@@ -1,16 +1,4 @@
-# =============================================================================
-# Reviewer-oriented annotation
-# This copy preserves the reported numerical method and experiment protocol.
-# Added comments improve readability and map the script to the paper.
-# =============================================================================
-"""
-Loss functions for PGNR-MCL (v2: soft weighting).
-
-Changes from v1:
-- cross_view_scl now uses soft sample weights instead of hard clean_mask
-- prototypical_loss uses soft weighting
-- Added weighted_ce_loss for noise-aware classification
-"""
+"""Loss functions for GALA: weighted CE, cross-view SCL, and prototypical contrastive loss."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
