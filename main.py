@@ -12,7 +12,7 @@ import time
 from sklearn.preprocessing import StandardScaler
 from torch.optim import Adam, SGD
 
-from model import ProtoACNet
+from model import GALANet
 from loss import cross_view_scl, prototypical_loss, warmup_ce_loss, weighted_ce_loss
 
 
@@ -101,12 +101,12 @@ def evaluate(model, mul_X_val, yv_clean, device, batch_size):
 
 
 # Main GALA training loop: warm-up, anchors, auditing, correction, and losses.
-def train_pgnr(mul_X_train, mul_X_val, yt_noisy, yt_clean, yv_clean,
+def train_gala(mul_X_train, mul_X_val, yt_noisy, yt_clean, yv_clean,
                n_input, num_classes, device, args, return_info=False):
     N_train = mul_X_train[0].shape[0]
     V = len(mul_X_train)
 
-    model = ProtoACNet(
+    model = GALANet(
         n_input_dims=n_input,
         num_classes=num_classes,
         n_z=args.n_z,
@@ -268,7 +268,7 @@ def run_experiment(dataset, noise_ratio, seeds, args):
 
         print(f"\n--- Seed={seed}, GALA ---")
         set_seed(seed)
-        best_acc = train_pgnr(
+        best_acc = train_gala(
             mul_X_train, mul_X_val, yt_noisy, yt_clean, yv_clean,
             n_input, num_classes, device, args
         )
@@ -293,7 +293,7 @@ if __name__ == "__main__":
     parser.add_argument('--noise_type', type=str, default='IDN')
     parser.add_argument('--noise_ratios', type=str, default='0.0,0.10,0.20,0.30,0.40,0.50')
 
-    parser.add_argument('--epochs', type=int, default=150)
+    parser.add_argument('--epochs', type=int, default=100)
     parser.add_argument('--warm_epoch', type=int, default=20)
     parser.add_argument('--batch_size', type=int, default=128)
     parser.add_argument('--seeds', type=str, default='2024,2025,2026,2027,2028')

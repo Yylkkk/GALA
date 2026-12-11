@@ -30,11 +30,11 @@ class ViewEncoder(nn.Module):
         return self.net(x)
 
 
-class ProtoACNet(nn.Module):
+class GALANet(nn.Module):
     """
     Simple multi-view network:
     - V encoders → per-view z_v
-    - Weighted fusion → z
+    - Mean fusion → z
     - One shared classifier
     - Per-view prototypes (buffers, momentum-updated)
     """
